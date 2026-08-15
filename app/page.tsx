@@ -2,9 +2,11 @@ import { Radar } from "lucide-react"
 
 import { HuntConsole } from "@/components/hunt-console"
 import { LeadsTable } from "@/components/leads-table"
+import { SetupNotice } from "@/components/setup-notice"
 import { StatsBar } from "@/components/stats-bar"
 import { TargetsManager } from "@/components/targets-manager"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { checkDatabase } from "@/lib/db"
 import {
   getFacets,
   getLeads,
@@ -15,7 +17,42 @@ import {
 
 export const dynamic = "force-dynamic"
 
+function Header({ children }: { children?: React.ReactNode }) {
+  return (
+    <header className="flex flex-col gap-6 border-b border-border pb-8">
+      <div className="flex items-center gap-3">
+        <Radar className="size-5 text-signal" aria-hidden="true" />
+        <h1 className="font-mono text-sm uppercase tracking-[0.2em]">Scout</h1>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="max-w-2xl text-balance text-2xl leading-snug sm:text-3xl">
+          Local businesses with bad websites, scored and queued for outreach.
+        </p>
+        <p className="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground">
+          The higher the score, the worse their web presence, and the stronger
+          your pitch.
+        </p>
+      </div>
+      {children}
+    </header>
+  )
+}
+
+const shell =
+  "mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8"
+
 export default async function Page() {
+  const health = await checkDatabase()
+
+  if (!health.ok) {
+    return (
+      <main className={shell}>
+        <Header />
+        <SetupNotice reason={health.reason} message={health.message} />
+      </main>
+    )
+  }
+
   const [leads, stats, facets, targets, hunts] = await Promise.all([
     getLeads(),
     getStats(),
@@ -25,23 +62,10 @@ export default async function Page() {
   ])
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-6 border-b border-border pb-8">
-        <div className="flex items-center gap-3">
-          <Radar className="size-5 text-signal" aria-hidden="true" />
-          <h1 className="font-mono text-sm uppercase tracking-[0.2em]">Scout</h1>
-        </div>
-        <div className="flex flex-col gap-2">
-          <p className="max-w-2xl text-balance text-2xl leading-snug sm:text-3xl">
-            Local businesses with bad websites, scored and queued for outreach.
-          </p>
-          <p className="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground">
-            The higher the score, the worse their web presence, and the stronger
-            your pitch.
-          </p>
-        </div>
+    <main className={shell}>
+      <Header>
         <StatsBar stats={stats} />
-      </header>
+      </Header>
 
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         <section className="flex min-w-0 flex-1 flex-col gap-4">
