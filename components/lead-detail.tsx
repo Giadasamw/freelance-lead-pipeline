@@ -7,12 +7,15 @@ import {
   Globe,
   MapPin,
   Phone,
+  ShoppingCart,
   Star,
   Trash2,
+  Users,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { deleteLead, updateLeadNotes, updateLeadStatus } from "@/app/actions"
+import { FitBadge, fitLabelOf } from "@/components/fit-badge"
 import { ScoreMeter, severityOf } from "@/components/score-meter"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -74,7 +77,12 @@ export function LeadDetail({
                       "Uncategorized"}
                   </SheetDescription>
                 </div>
-                <ScoreMeter score={lead.badnessScore} size="lg" />
+                <div className="flex flex-col items-end gap-2">
+                  <ScoreMeter score={lead.badnessScore} size="lg" />
+                  {lead.fitScore != null && (
+                    <FitBadge score={lead.fitScore} size="lg" />
+                  )}
+                </div>
               </div>
               {lead.verdict && (
                 <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -133,6 +141,56 @@ export function LeadDetail({
                   )}
                 </div>
               </section>
+
+              {lead.fitScore != null && (
+                <>
+                  <Separator />
+                  <section className="flex flex-col gap-3">
+                    <h3 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                      Profile fit — {fitLabelOf(lead.fitScore)}
+                    </h3>
+                    {lead.fitVerdict && (
+                      <p className="text-pretty text-sm leading-relaxed">
+                        {lead.fitVerdict}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {lead.teamSizeEstimate != null && (
+                        <Badge variant="outline" className="font-mono text-xs">
+                          <Users className="mr-1.5 size-3" aria-hidden="true" />~
+                          {lead.teamSizeEstimate} people
+                        </Badge>
+                      )}
+                      {lead.hasEcommerce != null && (
+                        <Badge variant="outline" className="font-mono text-xs">
+                          <ShoppingCart className="mr-1.5 size-3" aria-hidden="true" />
+                          {lead.hasEcommerce ? "sells online" : "no online store"}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {lead.fitSignals.length > 0 && (
+                      <ul className="flex flex-col gap-2">
+                        {lead.fitSignals.map((signal, i) => (
+                          <li
+                            key={i}
+                            className="flex items-baseline gap-3 text-sm leading-relaxed"
+                          >
+                            <span
+                              className="tabular font-mono text-xs text-muted-foreground"
+                              aria-hidden="true"
+                            >
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                            <span className="text-pretty">{signal}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </>
+              )}
 
               <Separator />
 

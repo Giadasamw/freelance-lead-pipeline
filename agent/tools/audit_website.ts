@@ -1,35 +1,7 @@
 import { defineTool } from "eve/tools"
 import { z } from "zod"
 
-const UA =
-  "Mozilla/5.0 (compatible; WebsiteAuditBot/1.0; +https://vercel.com) AppleWebKit/537.36"
-
-function decodeEntities(input: string) {
-  return input
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-}
-
-function textContent(html: string) {
-  return decodeEntities(
-    html
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-  )
-    .replace(/\s+/g, " ")
-    .trim()
-}
-
-function attr(tag: string, name: string) {
-  const match = tag.match(new RegExp(`${name}\\s*=\\s*["']([^"']*)["']`, "i"))
-  return match?.[1]?.trim()
-}
+import { attr, decodeEntities, fetchPage, normalizeUrl } from "../../lib/html"
 
 export default defineTool({
   description:
@@ -38,41 +10,26 @@ export default defineTool({
     url: z.string().describe("The website URL to audit. Scheme optional."),
   }),
   async execute({ url }) {
-    const target = /^https?:\/\//i.test(url) ? url : `https://${url}`
-    let parsed: URL
     try {
-      parsed = new URL(target)
+      new URL(normalizeUrl(url))
     } catch {
       return { url, reachable: false, error: "Invalid URL", heuristicScore: 95 }
     }
 
-    const started = Date.now()
-    let response: Response
-    let html: string
-    try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 15_000)
-      response = await fetch(parsed.toString(), {
-        headers: { "user-agent": UA, accept: "text/html,*/*" },
-        redirect: "follow",
-        signal: controller.signal,
-      })
-      html = (await response.text()).slice(0, 400_000)
-      clearTimeout(timer)
-    } catch (error) {
+    const page = await fetchPage(url)
+    if (!page.ok) {
       return {
-        url: parsed.toString(),
+        url: page.url,
         reachable: false,
-        error: error instanceof Error ? error.message : "Request failed",
+        error: page.error,
         heuristicScore: 92,
         issues: ["Website does not load — dead, parked, or misconfigured domain"],
       }
     }
 
-    const loadMs = Date.now() - started
-    const finalUrl = response.url || parsed.toString()
-    const bytes = Buffer.byteLength(html, "utf8")
-    const body = textContent(html)
+    const { html, loadMs, bytes, status } = page
+    const finalUrl = page.url
+    const body = page.text
     const lower = html.toLowerCase()
 
     const title = decodeEntities(
@@ -127,9 +84,9 @@ export default defineTool({
     const issues: string[] = []
     let score = 0
 
-    if (!response.ok) {
+    if (status < 200 || status >= 300) {
       score += 55
-      issues.push(`Returns HTTP ${response.status}`)
+      issues.push(`Returns HTTP ${status}`)
     }
     if (isParked) {
       score += 55
@@ -213,7 +170,7 @@ export default defineTool({
       url: finalUrl,
       domain: new URL(finalUrl).hostname.replace(/^www\./, ""),
       reachable: true,
-      status: response.status,
+      status,
       isHttps,
       hasViewport,
       title,

@@ -11,13 +11,15 @@ export default defineTool({
   inputSchema: z.object({
     niche: z.string().optional(),
     city: z.string().optional(),
+    mode: z.enum(["local", "sector"]).optional(),
     status: z.enum(["new", "contacted", "replied", "won", "dead"]).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   }),
-  async execute({ niche, city, status, limit }) {
+  async execute({ niche, city, mode, status, limit }) {
     const filters = [
       niche ? ilike(leads.niche, `%${niche}%`) : undefined,
       city ? ilike(leads.city, `%${city}%`) : undefined,
+      mode ? eq(leads.mode, mode) : undefined,
       status ? eq(leads.status, status) : undefined,
     ].filter(Boolean)
 
@@ -29,7 +31,9 @@ export default defineTool({
         websiteUrl: leads.websiteUrl,
         city: leads.city,
         niche: leads.niche,
+        mode: leads.mode,
         badnessScore: leads.badnessScore,
+        fitScore: leads.fitScore,
         verdict: leads.verdict,
         status: leads.status,
       })

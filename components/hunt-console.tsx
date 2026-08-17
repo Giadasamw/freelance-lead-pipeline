@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 const TOOL_LABELS: Record<string, string> = {
   find_businesses: "Searching for businesses",
   audit_website: "Auditing website",
+  qualify_business: "Checking profile fit",
   save_lead: "Saving lead",
   list_saved_leads: "Checking existing leads",
   log_hunt: "Logging hunt",
@@ -55,14 +56,16 @@ export function HuntConsole() {
         {agent.data.messages.length === 0 && (
           <div className="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
             <p className="text-pretty">
-              Ask Scout to hunt a niche in a city. It finds local businesses,
-              audits each website, and saves the bad ones as leads.
+              Ask Scout to hunt a niche in a city, and it saves the businesses
+              with the worst websites. Or describe a market segment and a client
+              profile, and it saves the businesses that match — wherever they are.
             </p>
             <div className="flex flex-wrap gap-2">
               {[
                 "Find dentists in Lyon with bad websites",
                 "Hunt plumbers in Bristol",
-                "Check restaurants in Austin",
+                "Sustainable skincare brands with an online store and a team under 15",
+                "Independent bookshops that sell online, warm and community-minded",
               ].map((example) => (
                 <button
                   key={example}
@@ -145,7 +148,7 @@ export function HuntConsole() {
               submit(e)
             }
           }}
-          placeholder="Niche and city to hunt…"
+          placeholder="A niche and city, or a segment and profile…"
           aria-label="Message Scout"
           disabled={busy}
         />

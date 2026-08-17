@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { ExternalLink, Search, SignalZero } from "lucide-react"
 
+import { FitBadge } from "@/components/fit-badge"
 import { LeadDetail } from "@/components/lead-detail"
 import { ScoreMeter } from "@/components/score-meter"
 import { Badge } from "@/components/ui/badge"
@@ -31,6 +32,19 @@ const SCORE_LABELS: Record<string, string> = {
   "90": "90+ critical",
 }
 
+const MODE_LABELS: Record<string, string> = {
+  all: "All hunts",
+  local: "Local",
+  sector: "Sector",
+}
+
+const FIT_LABELS: Record<string, string> = {
+  "0": "Any fit",
+  "60": "60+ partial",
+  "70": "70+ good",
+  "85": "85+ strong",
+}
+
 const STATUS_STYLES: Record<string, string> = {
   new: "border-signal/40 text-signal",
   contacted: "border-severity/40 text-severity",
@@ -54,22 +68,41 @@ export function LeadsTable({
   const [city, setCity] = useState("all")
   const [niche, setNiche] = useState("all")
   const [minScore, setMinScore] = useState("0")
+  const [mode, setMode] = useState("all")
+  const [minFit, setMinFit] = useState("0")
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const floor = Number(minScore)
+    const fitFloor = Number(minFit)
 
     return leads.filter((lead) => {
       if (status !== "all" && lead.status !== status) return false
+      if (mode !== "all" && lead.mode !== mode) return false
       if (city !== "all" && lead.city !== city) return false
       if (niche !== "all" && lead.niche !== niche) return false
       if (lead.badnessScore < floor) return false
+      // A lead with no fit score was never evaluated against a profile, so it
+      // cannot satisfy a fit filter.
+      if (fitFloor > 0 && (lead.fitScore ?? -1) < fitFloor) return false
       if (!q) return true
-      return [lead.businessName, lead.domain, lead.city, lead.niche, lead.verdict]
+      return [
+        lead.businessName,
+        lead.domain,
+        lead.city,
+        lead.niche,
+        lead.verdict,
+        lead.fitVerdict,
+      ]
         .filter(Boolean)
         .some((field) => field!.toLowerCase().includes(q))
     })
-  }, [leads, query, status, city, niche, minScore])
+  }, [leads, query, status, mode, city, niche, minScore, minFit])
+
+  const hasSectorLeads = useMemo(
+    () => leads.some((lead) => lead.mode === "sector"),
+    [leads]
+  )
 
   return (
     <>
@@ -107,6 +140,43 @@ export function LeadsTable({
                 ))}
               </SelectContent>
             </Select>
+
+            {hasSectorLeads && (
+              <>
+                <Select value={mode} onValueChange={(value) => setMode(value ?? "all")}>
+                  <SelectTrigger className="w-[120px]" aria-label="Filter by hunt mode">
+                    <SelectValue>
+                      {(value: string | null) => MODE_LABELS[value ?? "all"]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(MODE_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={minFit}
+                  onValueChange={(value) => setMinFit(value ?? "0")}
+                >
+                  <SelectTrigger className="w-[130px]" aria-label="Minimum fit score">
+                    <SelectValue>
+                      {(value: string | null) => FIT_LABELS[value ?? "0"]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(FIT_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
 
             <Select
               value={status}
@@ -212,7 +282,10 @@ export function LeadsTable({
                   className="cursor-pointer"
                 >
                   <TableCell>
-                    <ScoreMeter score={lead.badnessScore} />
+                    <div className="flex flex-col items-start gap-1.5">
+                      <ScoreMeter score={lead.badnessScore} />
+                      {lead.fitScore != null && <FitBadge score={lead.fitScore} />}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
@@ -233,9 +306,16 @@ export function LeadsTable({
                     </div>
                   </TableCell>
                   <TableCell className="hidden max-w-sm md:table-cell">
-                    <span className="line-clamp-2 text-pretty text-sm text-muted-foreground">
-                      {lead.verdict}
-                    </span>
+                    <div className="flex flex-col gap-1">
+                      <span className="line-clamp-2 text-pretty text-sm text-muted-foreground">
+                        {lead.verdict}
+                      </span>
+                      {lead.fitVerdict && (
+                        <span className="line-clamp-2 text-pretty text-xs text-signal/80">
+                          {lead.fitVerdict}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <Badge

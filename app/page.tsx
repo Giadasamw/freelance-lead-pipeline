@@ -33,11 +33,12 @@ export default async function Page() {
         </div>
         <div className="flex flex-col gap-2">
           <p className="max-w-2xl text-balance text-2xl leading-snug sm:text-3xl">
-            Local businesses with bad websites, scored and queued for outreach.
+            Businesses worth pitching, scored and queued for outreach.
           </p>
           <p className="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground">
-            The higher the score, the worse their web presence, and the stronger
-            your pitch.
+            Hunt a niche in a city and the score is how bad their web presence is.
+            Hunt a market segment and the score is how well they match your client
+            profile.
           </p>
         </div>
         <StatsBar stats={stats} />
@@ -80,7 +81,7 @@ export default async function Page() {
                     <li key={hunt.id} className="flex flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="text-sm font-medium">
-                          {hunt.niche} · {hunt.city}
+                          {[hunt.niche, hunt.city ?? "sector-wide"].join(" · ")}
                         </span>
                         <span className="tabular shrink-0 font-mono text-xs text-muted-foreground">
                           {hunt.leadsFound}/{hunt.businessesChecked}

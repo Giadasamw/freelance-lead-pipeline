@@ -7,6 +7,7 @@ export function StatsBar({
     critical: number
     noSite: number
     avgScore: number
+    strongFit: number
   }
 }) {
   const items = [
@@ -15,6 +16,10 @@ export function StatsBar({
     { label: "Severe 75+", value: stats.critical },
     { label: "No website", value: stats.noSite },
     { label: "Avg score", value: stats.avgScore },
+    // Only meaningful once sector hunts have run, so stay out of the way until then.
+    ...(stats.strongFit > 0
+      ? [{ label: "Strong fit 85+", value: stats.strongFit }]
+      : []),
   ]
 
   return (

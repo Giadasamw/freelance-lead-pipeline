@@ -4,7 +4,17 @@ import { revalidatePath } from "next/cache"
 import { eq } from "drizzle-orm"
 
 import { db } from "@/lib/db"
-import { LEAD_STATUSES, leads, targets, type LeadStatus } from "@/lib/db/schema"
+import {
+  ECOMMERCE_REQUIREMENTS,
+  HUNT_MODES,
+  LEAD_STATUSES,
+  leads,
+  targets,
+  type EcommerceRequirement,
+  type HuntMode,
+  type LeadStatus,
+  type TargetCriteria,
+} from "@/lib/db/schema"
 
 export async function updateLeadStatus(leadId: number, status: string) {
   if (!LEAD_STATUSES.includes(status as LeadStatus)) {
@@ -36,15 +46,74 @@ export async function deleteLead(leadId: number) {
   return { ok: true as const }
 }
 
-export async function addTarget(formData: FormData) {
-  const niche = String(formData.get("niche") ?? "").trim()
-  const city = String(formData.get("city") ?? "").trim()
+function field(formData: FormData, name: string) {
+  const value = String(formData.get(name) ?? "").trim()
+  return value || undefined
+}
 
-  if (!niche || !city) {
-    return { ok: false as const, error: "Both niche and city are required" }
+export async function addTarget(formData: FormData) {
+  const rawMode = String(formData.get("mode") ?? "local")
+  const mode = (
+    HUNT_MODES.includes(rawMode as HuntMode) ? rawMode : "local"
+  ) as HuntMode
+
+  const niche = field(formData, "niche")
+  if (!niche) {
+    return { ok: false as const, error: "A niche or market segment is required" }
   }
 
-  await db.insert(targets).values({ niche, city })
+  if (mode === "local") {
+    const city = field(formData, "city")
+    if (!city) {
+      return { ok: false as const, error: "A local target needs a city" }
+    }
+
+    await db.insert(targets).values({ niche, city, mode, criteria: {} })
+    revalidatePath("/")
+    return { ok: true as const }
+  }
+
+  const rawEcommerce = String(formData.get("ecommerce") ?? "any")
+  const ecommerce = (
+    ECOMMERCE_REQUIREMENTS.includes(rawEcommerce as EcommerceRequirement)
+      ? rawEcommerce
+      : "any"
+  ) as EcommerceRequirement
+
+  const rawMaxTeam = field(formData, "maxTeamSize")
+  const maxTeamSize = rawMaxTeam ? Number(rawMaxTeam) : undefined
+  if (
+    maxTeamSize !== undefined &&
+    (!Number.isInteger(maxTeamSize) || maxTeamSize < 1)
+  ) {
+    return { ok: false as const, error: "Max team size must be a whole number above 0" }
+  }
+
+  const criteria: TargetCriteria = {
+    businessSize: field(formData, "businessSize"),
+    maxTeamSize,
+    ecommerce,
+    toneAndMission: field(formData, "toneAndMission"),
+    extraNotes: field(formData, "extraNotes"),
+  }
+
+  // A sector target with no criteria at all is just an unfiltered niche search,
+  // which floods the pipeline. Require at least one real constraint.
+  const hasConstraint =
+    criteria.businessSize ||
+    criteria.maxTeamSize !== undefined ||
+    criteria.ecommerce !== "any" ||
+    criteria.toneAndMission ||
+    criteria.extraNotes
+
+  if (!hasConstraint) {
+    return {
+      ok: false as const,
+      error: "Add at least one criterion, otherwise the search has nothing to filter on",
+    }
+  }
+
+  await db.insert(targets).values({ niche, city: null, mode, criteria })
   revalidatePath("/")
   return { ok: true as const }
 }
