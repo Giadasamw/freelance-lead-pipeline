@@ -13,3 +13,7 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+
+# Regenerated on every build, never edited by hand
+next-env.d.ts
+*.tsbuildinfo
